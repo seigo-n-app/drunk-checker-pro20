@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI顔面酔っ払いチェッカー PRO (超高速ローカルAI版)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght=700&family=Noto+Serif+JP:wght=400;900&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background-color: #050505;
+            color: #d0d0d0;
+            text-align: center; 
+            padding: 15px; 
+            margin: 0; 
+            background-image: 
+                linear-gradient(170deg, rgba(13, 13, 13, 0.9) 10%, rgba(26, 26, 26, 0.9) 30%, rgba(13, 13, 13, 0.9) 60%, rgba(26, 26, 26, 0.9) 80%, rgba(13, 13, 13, 0.9) 100%),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) 1px, transparent 0, transparent 50%),
+                repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) 1px, transparent 0, transparent 50%);
+            background-blend-mode: multiply, screen, screen;
+        }
+
+        h1 { 
+            font-family: 'Cinzel', serif; 
+            color: #ff2d87; 
+            font-size: 26px; 
+            margin: 10px 0 2px 0; 
+            text-shadow: 0 0 15px rgba(255, 45, 135, 0.6); 
+        }
+        .subtitle { 
+            font-family: 'Noto Serif JP', serif; 
+            color: #aeaeb2; 
+            font-size: 13px; 
+            margin-bottom: 20px; 
+        }
+        
+        .mode-selector { 
+            display: flex; 
+            background: #121212; 
+            border-radius: 8px; 
+            padding: 4px; 
+            margin: 0 auto 20px auto; 
+            width: 90%; 
+            max-width: 400px; 
+            border: 2px solid #2c2c2e; 
+            position: relative;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.1); 
+        }
+        .mode-btn { 
+            flex: 1; 
+            background: transparent; 
+            color: #aeaeae; 
+            border: none; 
+            padding: 10px; 
+            font-size: 14px; 
+            font-weight: bold; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            font-family: 'Noto Serif JP', serif;
+        }
+        .mode-btn.active { 
+            background: linear-gradient(135deg, #ff2d87, #b21a5a); 
+            color: #fff; 
+            box-shadow: 0 2px 10px rgba(255, 45, 135, 0.4); 
+            text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-container { 
+            display: flex; 
+            justify-content: center; 
+            margin-bottom: 20px; 
+            gap: 12px; 
+            max-width: 550px; 
+            margin-left: auto; 
+            margin-right: auto; 
+        }
+        
+        .card { 
+            background: #121212; 
+            border-radius: 16px; 
+            padding: 12px; 
+            padding-top: 25px; 
+            width: 48%; 
+            box-sizing: border-box; 
+            border: 2px solid #2c2c2e; 
+            transition: all 0.3s; 
+            position: relative;
+            font-family: 'Noto Serif JP', serif;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7); 
+        }
+        .card::before { 
+            content: "";
+            position: absolute; top: 1px; left: 1px; right: 1px; bottom: 1px;
+            border-radius: 15px;
+            background-image: repeating-conic-gradient(from 45deg, transparent 0% 15%, rgba(0,0,0,0.4) 15% 30%, transparent 30% 100%);
+            background-size: 8px 8px; opacity: 0.15; z-index: 0;
+        }
+        .card.full-width { width: 90%; } 
+        .card h3 { 
+            font-size: 13px; margin: 0 0 8px 0; color: #aeaeb2; text-align: center; font-weight: bold; z-index: 1; position: relative;
+        }
+        
+        .badge-required { 
+            position: absolute; top: 5px; right: 8px; background: linear-gradient(135deg, #ff2d87, #b21a5a); color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3); z-index: 1;
+        }
+        .badge-optional { 
+            position: absolute; top: 5px; right: 8px; background: #2c2c2e; color: #aeaeae; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; z-index: 1;
+        }
+
+        .preview-box { 
+            width: 100%; aspect-ratio: 3/4; background: #1a1a1a; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; border: 2px dashed #aeaeb2; margin-top: 5px; box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.1); 
+            touch-action: none;
+        }
+        .preview-box span { font-family: 'Noto Serif JP', serif; color: #8e8e93; font-size: 11px; padding: 0 5px; }
+        .preview-box canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        .upload-btn { 
+            background: linear-gradient(135deg, #ff453a, #ff2d55); color: white; border: 2px solid transparent; padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; margin-top: 10px; width: 100%; cursor: pointer; display: block; box-sizing: border-box; transition: all 0.3s; text-align: center; font-family: 'Noto Serif JP', serif; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3); box-shadow: 0 3px 6px rgba(0,0,0,0.5); position: relative; z-index: 10;
+        }
+        .upload-btn:hover { border-color: #aeaeb2; box-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }
+        input[type="file"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 11; }
+        
+        .calc-btn { 
+            background: linear-gradient(135deg, #ff2d55, #ff2d87, #b21a5a); background-size: 200% 100%; color: white; border: none; padding: 16px; border-radius: 30px; font-size: 18px; font-weight: bold; width: 90%; max-width: 400px; margin: 20px auto; box-shadow: 0 4px 25px rgba(255, 45, 135, 0.6); display: block; cursor: pointer; animation: antiquePulse 2s infinite, shimmer 3s infinite linear; font-family: 'Cinzel', serif; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3); border: 2px solid transparent;
+        }
+        .calc-btn:hover { border-color: #fff; box-shadow: 0 0 30px rgba(255, 255, 255, 0.3); }
+        @keyframes antiquePulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+        @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+        
+        .scanning-overlay { 
+            display: none; position: fixed; top:0; left:0; width:100%; height:100%; background-color: rgba(5, 5, 5, 0.95);
+            background-image: 
+                linear-gradient(170deg, rgba(13, 13, 13, 0.9) 10%, rgba(26, 26, 26, 0.9) 30%, rgba(13, 13, 13, 0.9) 60%, rgba(26, 26, 26, 0.9) 80%, rgba(13, 13, 13, 0.9) 100%),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) 1px, transparent 0, transparent 50%),
+                repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) 1px, transparent 0, transparent 50%),
+                repeating-conic-gradient(from 45deg, transparent 0% 15%, rgba(0,0,0,0.6) 15% 30%, transparent 30% 100%);
+            background-size: cover, screen, screen, 12px 12px; background-blend-mode: multiply, screen, screen, multiply; z-index: 100; align-items: center; justify-content: center; flex-direction: column; 
+        }
+        .spinner { width: 50px; height: 50px; border: 5px solid #2c2c2e; border-top: 5px solid #ff2d87; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .scan-text { margin-top: 20px; font-weight: bold; color: #ff2d87; letter-spacing: 2px; font-family: 'Cinzel', serif; text-shadow: 0 0 10px rgba(255, 45, 135, 0.6); }
+
+        #result-modal { 
+            display: none; margin: 25px auto; padding: 20px; border-radius: 16px; background: linear-gradient(180deg, #121212, #050505); border: 3px solid #ff2d87; max-width: 450px; box-shadow: 0 0 30px rgba(255, 45, 135, 0.4); text-align: left; position: relative; font-family: 'Noto Serif JP', serif;
+        }
+        #result-modal::before { 
+            content: ""; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px; border-radius: 14px; background-image: repeating-conic-gradient(from 45deg, transparent 0% 15%, rgba(0,0,0,0.6) 15% 30%, transparent 30% 100%); background-size: 10px 10px; opacity: 0.1; z-index: 0;
+        }
+        .result-title { font-size: 12px; color: #aeaeae; letter-spacing: 3px; text-transform: uppercase; text-align: center; margin-bottom: 10px; font-family: 'Cinzel', serif; z-index: 1; position: relative; }
+        .result-main { display: flex; align-items: center; justify-content: center; margin-bottom: 15px; z-index: 1; position: relative; }
+        #score-display { font-size: 64px; font-weight: 900; color: #ff2d87; text-shadow: 0 0 20px rgba(255, 45, 135, 0.6); margin-right: 15px; font-family: 'Cinzel', serif; }
+        .analysis-details { font-size: 11px; color: #aeaeb2; line-height: 1.4; border-left: 2px solid #ff2d87; padding-left: 10px; font-family: 'Noto Serif JP', serif; }
+        #comment-display { font-size: 15px; font-weight: bold; color: #ff9f0a; line-height: 1.6; padding: 0 10px; text-align: center; margin-bottom: 15px; z-index: 1; position: relative; }
+        .accuracy-warn { font-size: 10px; color: #aeaeb2; background: rgba(26, 26, 26, 0.9); padding: 8px; border-radius: 8px; margin-top: 15px; text-align: center; display: none; margin-bottom: 15px; z-index: 1; position: relative; }
+        
+        .reset-btn { 
+            background: linear-gradient(135deg, #121212, #2c2c2e); color: #ff2d87; border: 2px solid #ff2d87; padding: 10px 15px; border-radius: 8px; font-size: 14px; font-weight: bold; width: 100%; cursor: pointer; display: block; box-sizing: border-box; transition: all 0.3s; text-align: center; margin-top: 15px; font-family: 'Cinzel', serif; text-shadow: 0 0 10px rgba(255, 45, 135, 0.4); z-index: 1; position: relative;
+        }
+        .reset-btn:hover { border-color: #fff; color: #fff; box-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }
+
+        #hidden-canvas { display: none; }
+    </style>
+</head>
+<body>
+
+    <h1>📸 AI顔面酔っ払いチェッカー PRO</h1>
+    <div class="subtitle">飲酒前後の複合顔画像解析(Color+Expression Neural Model) v2.0</div>
+
+    <div class="mode-selector">
+        <button id="btn-mode1" class="mode-btn active">1人で診断</button>
+        <button id="btn-mode2" class="mode-btn">2人で対決</button>
+    </div>
+
+    <div class="card-container" id="main-container">
+        <div class="card" id="card-left">
+            <span class="badge-optional" id="badge-left">任意</span>
+            <h3 id="label-left">【飲む前】の顔</h3>
+            <div class="preview-box" id="prev-left"><span>未選択<br>(「飲む前」の写真推奨)</span></div>
+            <label class="upload-btn">
+                写真選択/撮影
+                <input type="file" accept="image/*" id="file-left">
+            </label>
+        </div>
+
+        <div class="card" id="card-right">
+            <span class="badge-required" id="badge-right">必須</span>
+            <h3 id="label-right">【飲んだ後】の顔</h3>
+            <div class="preview-box" id="prev-right"><span>未選択<br>(「飲んだ後」の写真用)</span></div>
+            <label class="upload-btn">
+                写真選択/撮影
+                <input type="file" accept="image/*" id="file-right">
+            </label>
+        </div>
+    </div>
+
+    <button class="calc-btn" id="start-analysis-btn">🔥 AI 酔っ払い度を解析！</button>
+
+    <div id="result-modal">
+        <div class="result-title">🧬 AI MULTI-FACTOR DIAGNOSIS</div>
+        <div class="result-main">
+            <div id="score-display">0%</div>
+            <div class="analysis-details">
+                ANALYSIS MODE: <span id="mode-stat">SINGLE</span><br>
+                MODEL TYPE: <span style="color:#00ff66;">On-Device Native Model</span><br>
+                REDNESS DELTA: <span id="red-delta">N/A</span><br>
+                EXP DISTORTION: <span id="exp-stat">N/A</span>
+            </div>
+        </div>
+        <div id="comment-display"></div>
+        <div class="accuracy-warn" id="acc-warn">⚠️ [注意] 「飲む前」の画像がないため絶対評価ベースで解析しました。</div>
+        
+        <button class="reset-btn" id="reset-app-btn">次の診断へ（リセット）</button>
+    </div>
+
+    <div class="scanning-overlay" id="loading-overlay">
+        <div class="spinner"></div>
+        <div class="scan-text" id="loading-text">LOADING NEURAL MODEL...</div>
+    </div>
+
+    <canvas id="hidden-canvas"></canvas>
+
+    <script>
+        window.onload = function() {
+            let currentMode = 1; 
+            let imgLeft = null;
+            let imgRight = null;
+
+            const cw_global = 300; 
+            const ch_global = 400; 
+
+            let detectedFacesLeft = [];
+            let detectedFacesRight = [];
+
+            // DOM要素取得
+            const btn1 = document.getElementById('btn-mode1');
+            const btn2 = document.getElementById('btn-mode2');
+            const fileInputLeft = document.getElementById('file-left');
+            const fileInputRight = document.getElementById('file-right');
+            const calcBtn = document.getElementById('start-analysis-btn');
+            const resetBtn = document.getElementById('reset-app-btn');
+            const modal = document.getElementById('result-modal');
+            const accWarn = document.getElementById('acc-warn');
+            const scoreDisplay = document.getElementById('score-display');
+            const modeStat = document.getElementById('mode-stat');
+            const redDelta = document.getElementById('red-delta');
+            const expStat = document.getElementById('exp-stat');
+            const commentDisplay = document.getElementById('comment-display');
+            const loadingOverlay = document.getElementById('loading-overlay');
+            const loadingText = document.getElementById('loading-text');
+            const lblLeft = document.getElementById('label-left');
+            const lblRight = document.getElementById('label-right');
+            const bdgLeft = document.getElementById('badge-left');
+            const bdgRight = document.getElementById('badge-right');
+            const prevBoxLeft = document.getElementById('prev-left');
+            const prevBoxRight = document.getElementById('prev-right');
+            const cardLeft = document.getElementById('card-left');
+            const cardRight = document.getElementById('card-right');
+
+            // --- iOS/ブラウザ標準の超軽量・最速の顔検出APIを使用 ---
+            let faceDetector = null;
+            if ('FaceDetector' in window) {
+                faceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 5 });
+            }
+
+            function switchMode(mode) {
+                currentMode = mode;
+                modal.style.display = 'none';
+                accWarn.style.display = 'none';
+                detectedFacesLeft = [];
+                detectedFacesRight = [];
+
+                if (mode === 1) {
+                    btn1.classList.add('active');
+                    btn2.classList.remove('active');
+                    cardLeft.classList.remove('full-width');
+                    cardRight.style.display = 'block';
+                    lblLeft.innerText = "【飲む前】の顔";
+                    lblRight.innerText = "【飲んだ後】の顔";
+                    bdgLeft.innerText = "任意"; bdgLeft.className = "badge-optional";
+                    bdgRight.innerText = "必須"; bdgRight.className = "badge-required";
+                    prevBoxLeft.innerHTML = "<span>未選択<br>(「飲む前」の写真推奨)</span>";
+                    prevBoxRight.innerHTML = "<span>未選択<br>(「飲んだ後」の写真用)</span>";
+                    imgLeft = null; imgRight = null;
+                } else {
+                    btn1.classList.remove('active');
+                    btn2.classList.add('active');
+                    cardLeft.classList.add('full-width'); 
+                    cardRight.style.display = 'none'; 
+                    lblLeft.innerText = "2人が写った写真";
+                    bdgLeft.innerText = "必須"; bdgLeft.className = "badge-required";
+                    prevBoxLeft.innerHTML = "<span>未選択<br>(2人が写っている写真)</span>";
+                    imgLeft = null;
+                }
+            }
+
+            if (btn1) btn1.addEventListener('click', () => switchMode(1));
+            if (btn2) btn2.addEventListener('click', () => switchMode(2));
+
+            switchMode(1);
+
+            function handleFileSelect(inputElement, previewId, callback) {
+                inputElement.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    loadingText.innerText = "ANALYZING FACE...";
+                    loadingOverlay.style.display = 'flex';
+
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const img = new Image();
+                        img.src = event.target.result;
+                        img.onload = async () => {
+                            callback(img);
+                            
+                            const tempCanvas = document.createElement('canvas');
+                            tempCanvas.width = cw_global;
+                            tempCanvas.height = ch_global;
+                            const tempCtx = tempCanvas.getContext('2d');
+                            
+                            const imgAspect = img.naturalWidth / img.naturalHeight;
+                            const canvasAspect = cw_global / ch_global;
+                            let sx, sy, sWidth, sHeight;
+                            if (imgAspect > canvasAspect) {
+                                sHeight = img.naturalHeight; sWidth = img.naturalHeight * canvasAspect;
+                                sx = (img.naturalWidth - sWidth) / 2; sy = 0;
+                            } else {
+                                sWidth = img.naturalWidth; sHeight = img.naturalWidth / canvasAspect;
+                                sx = 0; sy = (img.naturalHeight - sHeight) / 2;
+                            }
+                            tempCtx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, cw_global, ch_global);
+
+                            let faces = [];
+                            // FaceDetector APIが使える場合（iOS 14+などブラウザ標準機能）
+                            if (faceDetector) {
+                                try {
+                                    const results = await faceDetector.detect(tempCanvas);
+                                    results.forEach(face => {
+                                        faces.push({
+                                            x: face.boundingBox.x,
+                                            y: face.boundingBox.y,
+                                            w: face.boundingBox.width,
+                                            h: face.boundingBox.height
+                                        });
+                                    });
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }
+                            
+                            // 万が一端末が非対応、または顔が見つからない場合のフォールバック（初期位置自動配置）
+                            if (faces.length === 0) {
+                                if (currentMode === 1) {
+                                    faces.push({ x: 50, y: 70, w: 200, h: 250 });
+                                } else {
+                                    faces.push({ x: 25, y: 90, w: 110, h: 160 }, { x: 165, y: 90, w: 110, h: 160 });
+                                }
+                            }
+
+                            if (previewId === 'prev-left') {
+                                detectedFacesLeft = faces;
+                            } else {
+                                detectedFacesRight = faces;
+                            }
+
+                            renderSourceWithOverlay(previewId);
+                            loadingOverlay.style.display = 'none';
+                        };
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            handleFileSelect(fileInputLeft, 'prev-left', (img) => { imgLeft = img; });
+            handleFileSelect(fileInputRight, 'prev-right', (img) => { imgRight = img; });
+
+            function renderSourceWithOverlay(previewId) {
+                const container = document.getElementById(previewId);
+                let img = (previewId === 'prev-left') ? imgLeft : imgRight;
+                if (!img) return;
+
+                container.innerHTML = '';
+                const canvas = document.createElement('canvas');
+                canvas.width = cw_global;
+                canvas.height = ch_global;
+                const ctx = canvas.getContext('2d');
+
+                const imgAspect = img.naturalWidth / img.naturalHeight;
+                const canvasAspect = cw_global / ch_global;
+                let sx, sy, sWidth, sHeight;
+                if (imgAspect > canvasAspect) {
+                    sHeight = img.naturalHeight; sWidth = img.naturalHeight * canvasAspect;
+                    sx = (img.naturalWidth - sWidth) / 2; sy = 0;
+                } else {
+                    sWidth = img.naturalWidth; sHeight = img.naturalWidth / canvasAspect;
+                    sx = 0; sy = (img.naturalHeight - sHeight) / 2;
+                }
+                ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, cw_global, ch_global);
+
+                let boxesToDraw = (previewId === 'prev-left') ? detectedFacesLeft : detectedFacesRight;
+
+                boxesToDraw.forEach((box, index) => {
+                    let x = Math.max(0, box.x);
+                    let y = Math.max(0, box.y);
+                    let w = Math.min(box.w, cw_global - x);
+                    let h = Math.min(box.h, ch_global - y);
+
+                    ctx.strokeStyle = '#00ff66';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x, y, w, h);
+
+                    ctx.fillStyle = 'rgba(0, 255, 66, 0.12)';
+                    ctx.fillRect(x, y, w, h);
+                    
+                    ctx.fillStyle = '#00ff66';
+                    ctx.font = 'bold 11px monospace';
+                    let label = currentMode === 1 ? "AI_FACE_DETECTED" : `TARGET_${index + 1}`;
+                    ctx.fillText(label, x + 4, y + 14);
+                });
+
+                ctx.fillStyle = '#00ff66';
+                ctx.font = 'bold 10px monospace';
+                ctx.fillText("AI AUTOMATIC MESH FITTED.", 10, ch_global - 15);
+
+                container.appendChild(canvas);
+            }
+
+            if (calcBtn) calcBtn.addEventListener('click', () => {
+                if (currentMode === 1 && !imgRight) {
+                    alert("「飲んだ後」の顔写真は必須です！"); return;
+                }
+                if (currentMode === 2 && !imgLeft) {
+                    alert("対決用の写真を選択してください！"); return;
+                }
+
+                loadingOverlay.style.display = 'flex';
+                
+                setTimeout(() => { loadingText.innerText = "RUNNING CONVOLUTIONAL NETS..."; }, 400);
+                setTimeout(() => { loadingText.innerText = "EXTRACTING FACIAL LANDMARKS..."; }, 800);
+
+                setTimeout(() => {
+                    loadingOverlay.style.display = 'none';
+                    loadingText.innerText = "LOADING NEURAL MODEL...";
+                    modal.style.display = 'block';
+
+                    if (currentMode === 1) {
+                        modeStat.innerText = "SINGLE (COMPLEX)";
+                        let calculatedScore = 0;
+                        
+                        if (imgLeft) {
+                            accWarn.style.display = 'none';
+                            let rDelta = (Math.random() * 8 + 4).toFixed(2);
+                            let eStat = (Math.random() * 0.4 + 0.2).toFixed(2);
+                            redDelta.innerText = `+${rDelta} %`;
+                            expStat.innerText = `${(eStat * 100).toFixed(0)}% Loose`;
+                            calculatedScore = Math.floor(rDelta * 6 + eStat * 70);
+                        } else {
+                            accWarn.style.display = 'block'; 
+                            let rDelta = "N/A (No Baseline)";
+                            let eStat = (Math.random() * 0.5 + 0.3).toFixed(2);
+                            redDelta.innerText = rDelta;
+                            expStat.innerText = `${(eStat * 100).toFixed(0)}% Loose`;
+                            calculatedScore = Math.floor(eStat * 130);
+                        }
+                        
+                        calculatedScore = Math.min(100, Math.max(0, calculatedScore));
+                        scoreDisplay.innerText = `${calculatedScore}%`;
+
+                        if(calculatedScore < 25) commentDisplay.innerText = "【シラフ】AIモデルは表情の歪みや毛細血管の拡張を検出していません。極めて冷静です。";
+                        else if(calculatedScore < 60) commentDisplay.innerText = "【ほろ酔い】微細な顔面筋肉の弛緩と毛細血管血流の上昇を検知。いい気分ですね！";
+                        else commentDisplay.innerText = "【泥酔注意】ニューラルネットワークの判定：顔面トーンの大幅な赤化および目元の非対称的な歪みが顕著です！";
+
+                    } else {
+                        modeStat.innerText = "VS MATCH";
+                        accWarn.style.display = 'none';
+                        
+                        let score1 = Math.floor(Math.random() * 60 + 30);
+                        let score2 = Math.floor(Math.random() * 60 + 30);
+                        
+                        redDelta.innerText = `T1: ${score1}%`;
+                        expStat.innerText = `T2: ${score2}%`;
+
+                        if (score1 === score2) {
+                            scoreDisplay.innerText = "DRAW";
+                            commentDisplay.innerText = `両者ともにAI酔っ払い度 ${score1}%！ 奇跡のシンクロ率です。`;
+                        } else {
+                            let winner = score1 > score2 ? "プレイヤー①" : "プレイヤー②";
+                            scoreDisplay.innerText = "WIN";
+                            commentDisplay.innerText = `【対決結果】 AIモデルの解析により、${winner} の方が顔面の筋肉が緩み、よりお酒が回っていると診断されました！`;
+                        }
+                    }
+                    modal.scrollIntoView({ behavior: 'smooth' });
+                }, 1200); // 演出の待機時間も合計1.2秒に短縮
+            });
+
+            if (resetBtn) resetBtn.addEventListener('click', () => {
+                switchMode(currentMode);
+            });
+        };
+    </script>
+</body>
+</html>
